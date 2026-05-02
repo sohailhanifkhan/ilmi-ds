@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>MSDS HSE Library</title>
+
+<style>
+body {
+    font-family: Arial;
+    margin: 0;
+    background: #eef2f7;
+}
+
+.header {
+    background: #2a5298;
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+
+/* ✅ LEGEND (FIXED) */
+.legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    background: white;
+    padding: 10px;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    margin: 5px 10px;
+    font-size: 13px;
+}
+
+.legend-item img {
+    width: 30px;
+    margin-right: 5px;
+}
+
+/* SEARCH */
+.search {
+    text-align: center;
+    margin: 10px;
+}
+
+.search input {
+    width: 90%;
+    max-width: 500px;
+    padding: 10px;
+}
+
+/* ✅ GRID */
+.container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px;
+    padding: 15px;
+}
+
+/* CARD */
+.card {
+    background: white;
+    padding: 10px;
+    border-radius: 10px;
+    border-left: 8px solid #3498db;
+}
+
+/* ICON ROW */
+.icon-row img {
+    width: 22px;
+    margin-right: 4px;
+}
+
+/* BUTTON */
+button {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 6px;
+    background: #2a5298;
+    color: white;
+    cursor: pointer;
+    font-size: 13px;
+}
+</style>
+
+</head>
+<body>
+
+<div class="header">
+    <h2>MSDS HSE Library</h2>
+    <p>Scan & Access Safety Data Sheets</p>
+</div>
+
+<!-- ✅ FIXED LEGEND -->
+<div class="legend">
+    <div class="legend-item"><img src="https://upload.wikimedia.org/wikipedia/commons/7/73/GHS-pictogram-flamme.svg"> Flammable</div>
+    <div class="legend-item"><img src="https://upload.wikimedia.org/wikipedia/commons/3/3b/GHS-pictogram-gas.svg"> Gas</div>
+    <div class="legend-item"><img src="https://upload.wikimedia.org/wikipedia/commons/9/99/GHS-pictogram-silhouette.svg"> Health</div>
+    <div class="legend-item"><img src="https://upload.wikimedia.org/wikipedia/commons/0/0a/GHS-pictogram-pollu.svg"> Environment</div>
+    <div class="legend-item"><img src="https://upload.wikimedia.org/wikipedia/commons/7/7d/GHS-pictogram-oxid.svg"> Oxidizer</div>
+    <div class="legend-item"><img src="https://upload.wikimedia.org/wikipedia/commons/a/a1/GHS-pictogram-acid.svg"> Corrosive</div>
+</div>
+
+<div class="search">
+    <input type="text" id="search" placeholder="Search..." onkeyup="filterData()">
+</div>
+
+<div class="container" id="list"></div>
+
+<script>
+
+// ✅ YOUR CSV LINK
+const sheetURL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSSksGapM9TAjh1gbpm6JxtidPcA9XD2gwT40anhDJCfSys4xqlNKTAZIBnuxVBzgpNZWyvMvhAWjrA/pub?gid=0&single=true&output=csv";
+
+let dataList = [];
+
+// ✅ ICON MAP
+const icons = {
+    "flammable": "https://upload.wikimedia.org/wikipedia/commons/7/73/GHS-pictogram-flamme.svg",
+    "gas": "https://upload.wikimedia.org/wikipedia/commons/3/3b/GHS-pictogram-gas.svg",
+    "pressure": "https://upload.wikimedia.org/wikipedia/commons/3/3b/GHS-pictogram-gas.svg",
+    "health": "https://upload.wikimedia.org/wikipedia/commons/9/99/GHS-pictogram-silhouette.svg",
+    "environment": "https://upload.wikimedia.org/wikipedia/commons/0/0a/GHS-pictogram-pollu.svg",
+    "oxidizer": "https://upload.wikimedia.org/wikipedia/commons/7/7d/GHS-pictogram-oxid.svg",
+    "oxidizing": "https://upload.wikimedia.org/wikipedia/commons/7/7d/GHS-pictogram-oxid.svg",
+    "corrosive": "https://upload.wikimedia.org/wikipedia/commons/a/a1/GHS-pictogram-acid.svg"
+};
+
+// ✅ COLOR PRIORITY
+function getColor(h) {
+    h = h.toLowerCase();
+    if (h.includes("flammable")) return "#e74c3c";
+    if (h.includes("oxidizer")) return "#f39c12";
+    if (h.includes("corrosive")) return "#8e44ad";
+    return "#3498db";
+}
+
+// ✅ LOAD DATA (SAFE)
+fetch(sheetURL)
+.then(res => res.text())
+.then(csv => {
+
+    let rows = csv.split("\n").slice(1);
+
+    rows.forEach(row => {
+
+        if (!row.trim()) return;
+
+        let cols = row.match(/(".*?"|[^",]+)(?=\s*,|\s*$)/g);
+        if (!cols || cols.length < 2) return;
+
+        let name = cols[0].replace(/"/g, "").trim();
+        let url = cols[1].replace(/"/g, "").trim();
+        let hazards = cols[2] ? cols[2].replace(/"/g, "").trim() : "";
+
+        if (url.includes("drive.google.com")) {
+            url = url.replace("/view", "/preview");
+        }
+
+        dataList.push({ name, url, hazards });
+    });
+
+    display(dataList);
+});
+
+// ✅ DISPLAY
+function display(list) {
+
+    let container = document.getElementById("list");
+    container.innerHTML = "";
+
+    list.forEach(item => {
+
+        let card = document.createElement("div");
+        card.className = "card";
+        card.style.borderLeftColor = getColor(item.hazards);
+
+        // ✅ MULTIPLE ICONS FIXED
+        let iconHTML = "";
+        let hazardsArr = item.hazards.toLowerCase().split(",");
+
+        hazardsArr.forEach(h => {
+            let text = h.trim();
+
+            Object.keys(icons).forEach(key => {
+                if (text.includes(key)) {
+                    iconHTML += `<img src="${icons[key]}" titlet("button");
+        btn.innerHTML = `<div class="icon-row">${iconHTML}</div>${item.name}`;
+
+        btn.onclick = () => {
+            if (item.url) window.open(item.url, "_blank");
+            else alert("MSDS not available");
+        };
+
+        card.appendChild(btn);
+        container.appendChild(card);
+    });
+}
+
+// ✅ SEARCH
+function filterData() {
+    let txt = document.getElementById("search").value.toLowerCase();
+
+    let filtered = dataList.filter(item =>
+        item.name.toLowerCase().includes(txt)
+    );
+
+    display(filtered);
+}
+
+</script>
+
+</body>
+</html>
